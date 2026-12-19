@@ -1,0 +1,31 @@
+name: Build CsvStrmLoader
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Verify Emby DLLs
+        run: ls -la libs/MediaBrowser.Common.dll libs/MediaBrowser.Model.dll
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build DLL
+        run: dotnet build CsvStrmLoader.csproj -c Release -o ./output
+
+      - name: Upload DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: CsvStrmLoader
+          path: ./output/CsvStrmLoader.dll
