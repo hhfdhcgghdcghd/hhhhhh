@@ -2,6 +2,11 @@ name: Build CsvStrmLoader
 
 on:
   workflow_dispatch:
+    inputs:
+      libs_url:
+        description: 'Direct .zip or .nupkg URL with MediaBrowser.Common.dll & MediaBrowser.Model.dll (optional if already in libs/)'
+        required: false
+        default: ''
   push:
     branches: [ main ]
 
@@ -18,19 +23,21 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Fetch Emby reference DLLs
+      - name: Prepare Emby reference DLLs
         env:
-          EMBY_LIBS_URL: ${{ secrets.EMBY_LIBS_URL }}
+          INPUT_LIBS_URL: ${{ inputs.libs_url }}
+          SECRET_LIBS_URL: ${{ secrets.EMBY_LIBS_URL }}
         run: |
           mkdir -p libs /tmp/emby_pkg
-          if [ -z "$EMBY_LIBS_URL" ]; then
-            echo "EMBY_LIBS_URL secret is not set. Add a zip/nupkg URL containing MediaBrowser.Common.dll and MediaBrowser.Model.dll."
-            exit 1
+          LIBS_URL="${INPUT_LIBS_URL:-$SECRET_LIBS_URL}"
+
+          if [ -n "$LIBS_URL" ]; then
+            curl -fsSL "$LIBS_URL" -o /tmp/emby_pkg/archive.bin
+            unzip -oq /tmp/emby_pkg/archive.bin -d /tmp/emby_pkg/extracted || true
+            find /tmp/emby_pkg/extracted -iname "MediaBrowser.Common.dll" -exec cp -f {} libs/MediaBrowser.Common.dll \;
+            find /tmp/emby_pkg/extracted -iname "MediaBrowser.Model.dll" -exec cp -f {} libs/MediaBrowser.Model.dll \;
           fi
-          curl -fsSL "$EMBY_LIBS_URL" -o /tmp/emby_pkg/archive.bin
-          unzip -oq /tmp/emby_pkg/archive.bin -d /tmp/emby_pkg/extracted || true
-          find /tmp/emby_pkg/extracted -iname "MediaBrowser.Common.dll" -exec cp -f {} libs/MediaBrowser.Common.dll \;
-          find /tmp/emby_pkg/extracted -iname "MediaBrowser.Model.dll" -exec cp -f {} libs/MediaBrowser.Model.dll \;
+
           ls -lh libs/MediaBrowser.Common.dll libs/MediaBrowser.Model.dll
 
       - name: Build DLL
