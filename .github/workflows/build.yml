@@ -13,13 +13,25 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Verify Emby DLLs
-        run: ls -la libs/MediaBrowser.Common.dll libs/MediaBrowser.Model.dll
-
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+
+      - name: Fetch Emby reference DLLs
+        env:
+          EMBY_LIBS_URL: ${{ secrets.EMBY_LIBS_URL }}
+        run: |
+          mkdir -p libs /tmp/emby_pkg
+          if [ -z "$EMBY_LIBS_URL" ]; then
+            echo "EMBY_LIBS_URL secret is not set. Add a zip/nupkg URL containing MediaBrowser.Common.dll and MediaBrowser.Model.dll."
+            exit 1
+          fi
+          curl -fsSL "$EMBY_LIBS_URL" -o /tmp/emby_pkg/archive.bin
+          unzip -oq /tmp/emby_pkg/archive.bin -d /tmp/emby_pkg/extracted || true
+          find /tmp/emby_pkg/extracted -iname "MediaBrowser.Common.dll" -exec cp -f {} libs/MediaBrowser.Common.dll \;
+          find /tmp/emby_pkg/extracted -iname "MediaBrowser.Model.dll" -exec cp -f {} libs/MediaBrowser.Model.dll \;
+          ls -lh libs/MediaBrowser.Common.dll libs/MediaBrowser.Model.dll
 
       - name: Build DLL
         run: dotnet build CsvStrmLoader.csproj -c Release -o ./output
